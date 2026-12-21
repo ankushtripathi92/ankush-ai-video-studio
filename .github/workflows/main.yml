@@ -38,30 +38,41 @@ jobs:
 
       - name: Extract Android project
         run: |
-          set -e
-          test -f AnkushAIStudio_V17_REAL_HUMAN_PERFORMANCE_UPDATE_READY.zip
-          rm -rf project
           mkdir -p project
           unzip -q AnkushAIStudio_V17_REAL_HUMAN_PERFORMANCE_UPDATE_READY.zip -d project
+
+      - name: Verify AV launcher icon and update identity
+        working-directory: project
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'applicationId = "com.ankush.aivideostudio"' app/build.gradle.kts
+          grep -Fq 'versionCode = 18' app/build.gradle.kts
+          grep -Fq 'versionName = "17.1-av-brand-icon"' app/build.gradle.kts
+          grep -Fq 'android:icon="@mipmap/ic_launcher"' app/src/main/AndroidManifest.xml
+          grep -Fq 'android:roundIcon="@mipmap/ic_launcher_round"' app/src/main/AndroidManifest.xml
+          test -s app/src/main/res/drawable-nodpi/av_icon_foreground.png
+          test -s app/src/main/res/drawable-nodpi/av_icon_background.png
+          test -s app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          test -s app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          test -s signing/ankush-release.p12.enc
+          echo "AV icon and update identity checks passed."
 
       - name: Decrypt permanent signing keystore
         env:
           V17_SIGNING_PASSWORD: ${{ secrets.V17_SIGNING_PASSWORD }}
         working-directory: project
         run: |
-          set -e
           if [ -z "$V17_SIGNING_PASSWORD" ]; then
-            echo "::error::GitHub secret V17_SIGNING_PASSWORD is missing."
+            echo "::error::GitHub secret V17_SIGNING_PASSWORD is missing. Add the V17 signing password before building."
             exit 1
           fi
-          test -f signing/ankush-release.p12.enc
           mkdir -p signing
           openssl enc -d -aes-256-cbc -pbkdf2 \
             -in signing/ankush-release.p12.enc \
             -out signing/ankush-release.p12 \
             -pass env:V17_SIGNING_PASSWORD
-          keytool -list \
-            -keystore signing/ankush-release.p12 \
+          keytool -list -keystore signing/ankush-release.p12 \
             -storetype PKCS12 \
             -storepass "$V17_SIGNING_PASSWORD" >/dev/null
 
@@ -70,7 +81,6 @@ jobs:
         env:
           V17_SIGNING_PASSWORD: ${{ secrets.V17_SIGNING_PASSWORD }}
         run: |
-          set -e
           gradle assembleRelease --stacktrace
 
       - name: Upload signed APK
@@ -78,4 +88,3 @@ jobs:
         with:
           name: AnkushAIStudio-V17-signed-release-apk
           path: project/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
