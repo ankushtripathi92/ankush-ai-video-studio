@@ -1,10 +1,10 @@
-name: Build Ankush AI Video Studio V17.1 - Phase 2 Six Channel Studios
+name: Build Ankush AI Video Studio V17.1 - Phase 2 Six Channel Studios (Signing Check Fix)
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "AnkushAIStudio_V17_1_AV_BRAND_ICON_SOURCE_PHASE2_SIX_STUDIOS.zip"
+      - "AnkushAIStudio_V17_1_AV_BRAND_ICON_SOURCE_PHASE2_SIX_STUDIOS_FIXED.zip"
       - ".github/workflows/main.yml"
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="AnkushAIStudio_V17_1_AV_BRAND_ICON_SOURCE_PHASE2_SIX_STUDIOS.zip"
+          SOURCE_ZIP="AnkushAIStudio_V17_1_AV_BRAND_ICON_SOURCE_PHASE2_SIX_STUDIOS_FIXED.zip"
           echo "Checking source archive: $SOURCE_ZIP"
           test -s "$SOURCE_ZIP" || { echo "::error::Expected source ZIP missing at repository root: $SOURCE_ZIP. Upload this exact ZIP beside the .github folder."; ls -la; exit 1; }
           unzip -tq "$SOURCE_ZIP"
@@ -104,8 +104,7 @@ jobs:
             -in signing/ankush-release.p12.enc \
             -out signing/ankush-release.p12 \
             -pass env:V17_SIGNING_PASSWORD
-          keytool -list -keystore signing/ankush-release.p12 \\
-            -storetype PKCS12 -storepass "$V17_SIGNING_PASSWORD" >/dev/null
+          keytool -list -keystore signing/ankush-release.p12 -storetype PKCS12 -storepass "$V17_SIGNING_PASSWORD" >/dev/null
           echo "Permanent PKCS12 keystore decrypted and validated."
 
       - name: Build signed Release APK
