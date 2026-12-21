@@ -1,10 +1,10 @@
-name: Build Ankush AI Video Studio V18.0 - Phase 3 AI Providers and Production
+name: Build Ankush AI Video Studio V19.0 - Phase 5 Final Integration
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "AnkushAIStudio_V18_0_AV_BRAND_ICON_SOURCE_PHASE3_AI_PRODUCTION.zip"
+      - "AnkushAIStudio_V19_0_AV_BRAND_ICON_SOURCE_PHASE5_FINAL_INTEGRATION.zip"
       - ".github/workflows/main.yml"
 
 permissions:
@@ -38,58 +38,55 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Verify and extract Phase 3 source ZIP
+      - name: Verify and extract Phase 5 source ZIP
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="AnkushAIStudio_V18_0_AV_BRAND_ICON_SOURCE_PHASE3_AI_PRODUCTION.zip"
-          echo "Checking source archive: $SOURCE_ZIP"
+          SOURCE_ZIP="AnkushAIStudio_V19_0_AV_BRAND_ICON_SOURCE_PHASE5_FINAL_INTEGRATION.zip"
           test -s "$SOURCE_ZIP" || { echo "::error::Expected source ZIP missing at repository root: $SOURCE_ZIP"; ls -la; exit 1; }
           unzip -tq "$SOURCE_ZIP"
           mkdir -p project
           unzip -q "$SOURCE_ZIP" -d project
-          test -s project/app/build.gradle.kts || { echo "::error::Android project not found at project/app/build.gradle.kts"; find project -maxdepth 5 -type f | head -100; exit 1; }
+          test -s project/app/build.gradle.kts
+          test -s project/app/src/main/AndroidManifest.xml
 
-      - name: Verify AV identity and Phase 3 provider workflow
+      - name: Verify AV identity, Phase 5 integration and source declarations
         working-directory: project
         shell: bash
         run: |
           set -euo pipefail
           check_text() {
             local file="$1" needle="$2" label="$3"
-            if ! grep -Fq "$needle" "$file"; then
-              echo "::error::$label not found in $file"
-              sed -n '1,220p' "$file" || true
-              exit 1
-            fi
+            grep -Fq "$needle" "$file" || { echo "::error::$label not found in $file"; exit 1; }
             echo "PASS: $label"
           }
           check_file() {
-            if [ ! -s "$1" ]; then echo "::error::Missing or empty file: $1"; exit 1; fi
+            test -s "$1" || { echo "::error::Missing or empty file: $1"; exit 1; }
             echo "PASS: $1"
           }
           check_text app/build.gradle.kts 'applicationId = "com.ankush.aivideostudio"' 'AV package ID'
-          check_text app/build.gradle.kts 'versionCode = 19' 'Update version code'
-          check_text app/build.gradle.kts 'versionName = "18.0-phase3-ai-production"' 'Update version name'
+          check_text app/build.gradle.kts 'versionCode = 20' 'Version code'
+          check_text app/build.gradle.kts 'versionName = "19.0-phase5-final-integration"' 'Version name'
           check_text app/src/main/AndroidManifest.xml 'android:icon="@mipmap/ic_launcher"' 'AV launcher icon declaration'
-          check_text app/src/main/AndroidManifest.xml 'android:roundIcon="@mipmap/ic_launcher_round"' 'AV round launcher icon declaration'
+          check_text app/src/main/AndroidManifest.xml 'android:roundIcon="@mipmap/ic_launcher_round"' 'AV round icon declaration'
           check_file app/src/main/res/drawable-nodpi/av_icon_foreground.png
           check_file app/src/main/res/drawable-nodpi/av_icon_background.png
           check_file app/src/main/res/drawable-nodpi/av_icon_monochrome.png
           check_file app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           check_file app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           check_file signing/ankush-release.p12.enc
-          check_file app/src/main/kotlin/com/ankush/aivideostudio/filmcore/AiProviderControlActivity.kt
-          check_text app/src/main/AndroidManifest.xml 'filmcore.AiProviderControlActivity' 'Provider control activity registration'
-          check_text app/src/main/kotlin/com/ankush/aivideostudio/filmcore/ChannelProductionHubActivity.kt 'AiProviderControlActivity' 'Channel workspace provider route'
-          check_text app/src/main/kotlin/com/ankush/aivideostudio/filmcore/UnifiedStudioDashboardActivity.kt 'UniversalGenerationActivity' 'Project universal generation route'
-          check_text app/src/main/kotlin/com/ankush/aivideostudio/filmcore/UnifiedStudioDashboardActivity.kt 'RunPodFilmProductionActivity' 'Project RunPod production route'
-          check_text app/src/main/kotlin/com/ankush/aivideostudio/filmcore/AiProviderRegistry.kt 'ReplicateProviderAdapter' 'Replicate provider adapter'
-          check_text app/src/main/kotlin/com/ankush/aivideostudio/filmcore/AiProviderRegistry.kt 'RunPodProviderAdapter' 'RunPod provider adapter'
-          check_text app/src/main/kotlin/com/ankush/aivideostudio/filmcore/AiProviderRegistry.kt 'VastAiProviderAdapter' 'Vast.ai adapter declaration'
-          grep -Fq '@drawable/av_icon_foreground' app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "::error::AV adaptive foreground reference incorrect"; exit 1; }
-          grep -Fq '@drawable/av_icon_background' app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "::error::AV adaptive background reference incorrect"; exit 1; }
-          echo "AV identity and Phase 3 integration checks passed."
+          check_file app/src/main/kotlin/com/ankush/aivideostudio/filmcore/FinalIntegrationAuditActivity.kt
+          check_file app/src/main/kotlin/com/ankush/aivideostudio/filmcore/ChannelProductionHubActivity.kt
+          check_file app/src/main/kotlin/com/ankush/aivideostudio/filmcore/ProductionJobStore.kt
+          check_text app/src/main/AndroidManifest.xml 'filmcore.FinalIntegrationAuditActivity' 'Final audit activity registration'
+          check_text app/src/main/kotlin/com/ankush/aivideostudio/MainActivity.kt 'FinalIntegrationAuditActivity' 'Home audit shortcut'
+          check_text app/src/main/kotlin/com/ankush/aivideostudio/filmcore/ChannelProductionHubActivity.kt 'FinalIntegrationAuditActivity' 'Channel workspace audit shortcut'
+          for channel in channel_chitrakoot_news channel_vaidik_tantrik channel_buycryptohub channel_comedy channel_editorial_explainer channel_horror; do
+            check_text app/src/main/kotlin/com/ankush/aivideostudio/filmcore/ChannelProductionHubActivity.kt "$channel" "$channel workspace"
+          done
+          grep -Fq '@drawable/av_icon_foreground' app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          grep -Fq '@drawable/av_icon_background' app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          echo "Phase 5 source and AV identity checks passed."
 
       - name: Decrypt and validate permanent AV signing keystore
         working-directory: project
@@ -99,12 +96,15 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$V17_SIGNING_PASSWORD" ]; then
-            echo "::error::GitHub secret V17_SIGNING_PASSWORD is missing. Add it in Settings > Secrets and variables > Actions."
+            echo "::error::GitHub secret V17_SIGNING_PASSWORD is missing."
             exit 1
           fi
-          openssl enc -d -aes-256-cbc -pbkdf2 -in signing/ankush-release.p12.enc -out signing/ankush-release.p12 -pass env:V17_SIGNING_PASSWORD
+          openssl enc -d -aes-256-cbc -pbkdf2 \
+            -in signing/ankush-release.p12.enc \
+            -out signing/ankush-release.p12 \
+            -pass env:V17_SIGNING_PASSWORD
           keytool -list -keystore signing/ankush-release.p12 -storetype PKCS12 -storepass "$V17_SIGNING_PASSWORD" >/dev/null
-          echo "Permanent AV PKCS12 keystore decrypted and validated."
+          echo "Permanent AV signing keystore validated."
 
       - name: Build signed Release APK
         working-directory: project
@@ -112,13 +112,13 @@ jobs:
           V17_SIGNING_PASSWORD: ${{ secrets.V17_SIGNING_PASSWORD }}
         run: gradle assembleRelease --stacktrace
 
-      - name: Verify APK signature and package
+      - name: Verify APK signature and package identity
         working-directory: project
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK" || { echo "::error::Release APK was not created"; exit 1; }
+          test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.ankush.aivideostudio'"
@@ -126,6 +126,6 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: AnkushAIStudio-V18.0-AV-PHASE3-AI-PRODUCTION-signed-release-apk
+          name: AnkushAIStudio-V19.0-AV-PHASE5-FINAL-INTEGRATION-signed-release-apk
           path: project/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
