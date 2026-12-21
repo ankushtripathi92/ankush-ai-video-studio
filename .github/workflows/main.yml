@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "AnkushAIStudio_V17_1_AV_BRAND_ICON_SOURCE.zip"
+      - "AnkushAIStudio_V17_1_AV_BRAND_ICON_SOURCE_PHASE1_FILMCORE.zip"
       - ".github/workflows/main.yml"
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="AnkushAIStudio_V17_1_AV_BRAND_ICON_SOURCE.zip"
+          SOURCE_ZIP="AnkushAIStudio_V17_1_AV_BRAND_ICON_SOURCE_PHASE1_FILMCORE.zip"
           test -s "$SOURCE_ZIP" || { echo "::error::Expected source ZIP missing: $SOURCE_ZIP"; exit 1; }
           unzip -tq "$SOURCE_ZIP"
           mkdir -p project
