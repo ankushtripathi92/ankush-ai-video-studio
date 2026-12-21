@@ -1,16 +1,18 @@
-name: Build Ankush AI Video Studio V17
+name: Build Ankush AI Video Studio V17.1 - AV Brand Icon
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "AnkushAIStudio_V17_REAL_HUMAN_PERFORMANCE_UPDATE_READY.zip"
+      - "AnkushAIStudio_V17_1_AV_BRAND_ICON_SOURCE.zip"
       - ".github/workflows/main.yml"
+
+permissions:
+  contents: read
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -23,11 +25,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: "platform-tools"
 
       - name: Install Android SDK packages
+        shell: bash
         run: |
+          set -euo pipefail
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           yes | sdkmanager --licenses || true
 
@@ -36,55 +38,89 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Extract Android project
+      - name: Verify and extract AV source ZIP
+        shell: bash
         run: |
+          set -euo pipefail
+          SOURCE_ZIP="AnkushAIStudio_V17_1_AV_BRAND_ICON_SOURCE.zip"
+          test -s "$SOURCE_ZIP" || { echo "::error::Expected source ZIP missing: $SOURCE_ZIP"; exit 1; }
+          unzip -tq "$SOURCE_ZIP"
           mkdir -p project
-          unzip -q AnkushAIStudio_V17_REAL_HUMAN_PERFORMANCE_UPDATE_READY.zip -d project
+          unzip -q "$SOURCE_ZIP" -d project
+          test -s project/app/build.gradle.kts || { echo "::error::Android project not found at project/app/build.gradle.kts"; find project -maxdepth 4 -type f | head -80; exit 1; }
 
       - name: Verify AV launcher icon and update identity
         working-directory: project
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'applicationId = "com.ankush.aivideostudio"' app/build.gradle.kts
-          grep -Fq 'versionCode = 18' app/build.gradle.kts
-          grep -Fq 'versionName = "17.1-av-brand-icon"' app/build.gradle.kts
-          grep -Fq 'android:icon="@mipmap/ic_launcher"' app/src/main/AndroidManifest.xml
-          grep -Fq 'android:roundIcon="@mipmap/ic_launcher_round"' app/src/main/AndroidManifest.xml
-          test -s app/src/main/res/drawable-nodpi/av_icon_foreground.png
-          test -s app/src/main/res/drawable-nodpi/av_icon_background.png
-          test -s app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-          test -s app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-          test -s signing/ankush-release.p12.enc
-          echo "AV icon and update identity checks passed."
+          check_text() {
+            local file="$1" needle="$2" label="$3"
+            if ! grep -Fq "$needle" "$file"; then
+              echo "::error::$label not found in $file"
+              echo "--- $file ---"
+              sed -n '1,180p' "$file" || true
+              exit 1
+            fi
+            echo "PASS: $label"
+          }
+          check_file() {
+            if [ ! -s "$1" ]; then echo "::error::Missing or empty file: $1"; exit 1; fi
+            echo "PASS: $1"
+          }
+          check_text app/build.gradle.kts 'applicationId = "com.ankush.aivideostudio"' 'Package ID'
+          check_text app/build.gradle.kts 'versionCode = 18' 'Version code'
+          check_text app/build.gradle.kts 'versionName = "17.1-av-brand-icon"' 'Version name'
+          check_text app/src/main/AndroidManifest.xml 'android:icon="@mipmap/ic_launcher"' 'Launcher icon declaration'
+          check_text app/src/main/AndroidManifest.xml 'android:roundIcon="@mipmap/ic_launcher_round"' 'Round launcher icon declaration'
+          check_file app/src/main/res/drawable-nodpi/av_icon_foreground.png
+          check_file app/src/main/res/drawable-nodpi/av_icon_background.png
+          check_file app/src/main/res/drawable-nodpi/av_icon_monochrome.png
+          check_file app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          check_file app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          check_file signing/ankush-release.p12.enc
+          grep -Fq '@drawable/av_icon_foreground' app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "::error::Adaptive icon foreground resource reference is incorrect"; exit 1; }
+          grep -Fq '@drawable/av_icon_background' app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "::error::Adaptive icon background resource reference is incorrect"; exit 1; }
+          echo "AV launcher icon and update identity checks passed."
 
       - name: Decrypt permanent signing keystore
+        working-directory: project
         env:
           V17_SIGNING_PASSWORD: ${{ secrets.V17_SIGNING_PASSWORD }}
-        working-directory: project
+        shell: bash
         run: |
+          set -euo pipefail
           if [ -z "$V17_SIGNING_PASSWORD" ]; then
-            echo "::error::GitHub secret V17_SIGNING_PASSWORD is missing. Add the V17 signing password before building."
+            echo "::error::GitHub secret V17_SIGNING_PASSWORD is missing. Add it in Settings > Secrets and variables > Actions."
             exit 1
           fi
-          mkdir -p signing
           openssl enc -d -aes-256-cbc -pbkdf2 \
             -in signing/ankush-release.p12.enc \
             -out signing/ankush-release.p12 \
             -pass env:V17_SIGNING_PASSWORD
           keytool -list -keystore signing/ankush-release.p12 \
-            -storetype PKCS12 \
-            -storepass "$V17_SIGNING_PASSWORD" >/dev/null
+            -storetype PKCS12 -storepass "$V17_SIGNING_PASSWORD" >/dev/null
+          echo "Permanent PKCS12 keystore decrypted and validated."
 
       - name: Build signed Release APK
         working-directory: project
         env:
           V17_SIGNING_PASSWORD: ${{ secrets.V17_SIGNING_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
+
+      - name: Verify APK signature
+        working-directory: project
+        shell: bash
         run: |
-          gradle assembleRelease --stacktrace
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK" || { echo "::error::Release APK was not created"; exit 1; }
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: AnkushAIStudio-V17-signed-release-apk
+          name: AnkushAIStudio-V17.1-AV-BRAND-ICON-signed-release-apk
           path: project/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
